@@ -23,3 +23,7 @@ Pastikan semua fitur data tersebut sudah memiliki mekanisme ekspor.
 
 Opsional: bikin unique index biar nggak bisa ada 2 gelombang aktif walau dua admin save barengan, dan bikin import nolak file yang isinya lebih dari 1 gelombang aktif.
 
+
+## **Tambahan**
+Untuk siswa yang belum mengajukan PKL dan periode PKL nya belum aktif, fitur presensi tidak bisa diakses (disabled) oleh siswa (Mobile).
+

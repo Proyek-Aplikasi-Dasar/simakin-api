@@ -34,6 +34,7 @@
 | GL-1 | Sekarang gelombang bisa aktif banyak sekaligus, padahal harusnya cuma boleh 1. Taruh di model `Gelombang` pakai event `saving`, jadi store, update, sama import ikut kena semua. | `Gelombang` model: tambah `booted()` dengan `saving` event → jika `is_active = true`, set `is_active = false` pada semua gelombang lain. | **Tinggi** |
 | GL-2 | Data gelombang yang sudah ada kayaknya banyak yang `is_active = true`. Rapikan sekali jalan (migration/seeder), sisain 1 aja yang aktif, misalnya yang periode prakteknya lagi jalan. | Buat migration `fix_multiple_active_gelombang` (atau command one-off) yang menonaktifkan semua gelombang kecuali satu (prioritas: gelombang dengan `praktik_mulai <= today <= praktik_selesai`; jika tidak ada, ambil yang terbaru). | **Tinggi** |
 | GL-3 (opsional) | Bikin unique index biar nggak bisa ada 2 gelombang aktif walau dua admin save barengan, dan bikin import nolak file yang isinya lebih dari 1 gelombang aktif. | Migration: tambah partial unique index pada `gelombang(is_active)` where `is_active = true` (MySQL 8.0.13+ mendukung functional index; alternatif: unique index pada kolom virtual). `GelombangImport`: validasi agar tidak ada >1 baris dengan `is_active = true` (atau abaikan field `is_active` di import). | Sedang (opsional) |
+| GL-4 (Tambahan) | Untuk siswa yang belum mengajukan PKL dan periode PKL-nya belum aktif, fitur presensi tidak bisa diakses (disabled). | `AbsensiSiswaController::store()` sudah memvalidasi `lokasi_pkl` active + periode praktik (`GELOMBANG_NOT_ACTIVE`). Pastikan respons konsisten (403/422 dengan code yang jelas) dan FE dapat men-disable tombol check-in. Tambahkan endpoint/flag `profil`? Opsi: kirim `can_presensi` (boolean) di `GET /api/siswa/me` berdasarkan: siswa punya `lokasi_pkl` active DAN tanggal hari ini dalam periode praktik gelombang. | Sedang |
 
 ---
 
@@ -47,6 +48,7 @@
 - Enforce "hanya 1 gelombang aktif" via model event `saving` pada `Gelombang`.
 - Migration one-off untuk merapikan data gelombang lama (sisain 1 aktif).
 - (Opsional) Partial unique index + validasi import `GelombangImport`.
+- Gate akses presensi: siswa tanpa PKL aktif / di luar periode praktik tidak dapat presensi (field `can_presensi` di `/api/siswa/me` + validasi konsisten).
 
 ### Tidak Termasuk / Ditunda
 
@@ -56,7 +58,7 @@
 
 ---
 
-## 3. Strategi Branching & Tahap Pengerjaan (B0–B3)
+## 3. Strategi Branching & Tahap Pengerjaan (B0–B3 + B1b)
 
 Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develop` setiap tahap):
 
@@ -82,6 +84,13 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 4. **(Opsional) `GelombangImport`:** tolak file yang berisi >1 baris dengan `is_active = true` (atau abaikan field `is_active` di import).
 5. **Test:** `tests/Feature/Master/GelombangTest.php` — assert hanya 1 gelombang aktif setelah aktivasi gelombang baru; assert gelombang lama nonaktif; assert constraint (jika unique index diterapkan).
 6. **Commit:** `[BE] feat: enforce single active gelombang (auto-deactivate + cleanup data lama)`.
+
+### **Tahap B1b — `feature/presensi-access-gate` (Estimasi: 0.5 hari)**
+1. **`GET /api/siswa/me`:** tambahkan field `can_presensi` (boolean) — `true` jika siswa punya `lokasi_pkl` active DAN tanggal hari ini dalam periode praktik gelombang (`praktik_mulai <= today <= praktik_selesai`).
+2. **`AbsensiSiswaController::store()`:** pastikan validasi `GELOMBANG_NOT_ACTIVE` (atau 403 `PROFIL_BELUM_KONFIRMASI`/`SISWA_NOT_PLACED`) konsisten; kirim pesan yang jelas agar FE dapat men-disable fitur presensi.
+3. **(Opsional) Middleware/Policy:** buat gate `EnsureSiswaCanPresensi` (alias `presensi.allowed`) yang mengembalikan `403` dengan code `PRESensi_NOT_AVAILABLE` bila siswa belum PKL aktif / di luar periode.
+4. **Test:** assert `can_presensi = false` untuk siswa tanpa lokasi active; assert check-in ditolak (`422`/`403`) di luar periode.
+5. **Commit:** `[BE] feat: gate akses presensi (disabled jika belum PKL aktif / di luar periode)`.
 
 ### **Tahap B2 — `feature/export-master-data` (Estimasi: 2 hari)**
 1. **Export classes** di `app/Exports/`:
@@ -145,6 +154,7 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 
 - [ ] B0 Rencana tindak lanjut UAT 26 Nov dibuat (dokumen ini)
 - [ ] B1 Single active gelombang (event `saving` + cleanup data lama + (opsional) unique index + import validation + test)
+- [ ] B1b Gate akses presensi (field `can_presensi` + validasi + test)
 - [ ] B2 Ekspor Excel untuk 8 modul (siswa, guru, perusahaan, kompetensi, sikap, lokasi PKL, pengajuan PKL, jurnal) + template + route + test
 - [ ] B3 Dokumentasi + Postman sinkron
 - [ ] Semua test hijau, pint bersih, `migrate:fresh --seed` sukses, `git status` bersih
