@@ -53,4 +53,17 @@ class Gelombang extends Model
             'is_active' => 'boolean',
         ];
     }
+
+    /**
+     * Enforce single active gelombang: when a gelombang is saved as active,
+     * deactivate all other gelombang records.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Gelombang $gelombang) {
+            if ($gelombang->is_active) {
+                static::where('id', '!=', $gelombang->id)->update(['is_active' => false]);
+            }
+        });
+    }
 }
