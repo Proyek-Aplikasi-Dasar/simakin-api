@@ -20,6 +20,7 @@ class GelombangSeeder extends Seeder
                 'daftar_selesai' => '2026-11-30',
                 'praktik_mulai' => '2027-01-05',
                 'praktik_selesai' => '2027-06-30',
+                'is_active' => true, // periode pendaftaran berjalan (Nov 2026)
             ],
             [
                 'tahun_ajaran' => '2026/2027',
@@ -28,11 +29,12 @@ class GelombangSeeder extends Seeder
                 'daftar_selesai' => '2026-12-31',
                 'praktik_mulai' => '2027-07-05',
                 'praktik_selesai' => '2027-12-15',
+                'is_active' => false,
             ],
         ];
 
         foreach ($gelombang as $item) {
-            Gelombang::firstOrCreate(
+            Gelombang::updateOrCreate(
                 ['tahun_ajaran' => $item['tahun_ajaran'], 'nama' => $item['nama']],
                 $item,
             );
