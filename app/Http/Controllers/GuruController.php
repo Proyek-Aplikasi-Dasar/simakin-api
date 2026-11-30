@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\GuruExport;
 use App\Http\Requests\User\StoreGuruRequest;
 use App\Http\Requests\User\UpdateGuruRequest;
 use App\Http\Resources\GuruResource;
@@ -11,6 +12,7 @@ use App\Models\Guru;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 class GuruController extends Controller
 {
@@ -202,5 +204,32 @@ class GuruController extends Controller
         });
 
         return response()->json(['data' => $data]);
+    }
+
+    public function export(Request $request)
+    {
+        $query = Guru::query()->with(['user', 'jurusan']);
+
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($w) use ($search) {
+                $w->where('nip', 'like', "%{$search}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
+            });
+        }
+        if ($request->filled('is_active')) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
+
+        $items = $query->orderBy('nip')->get();
+
+        $filename = 'guru-'.now()->format('Y-m-d').'.xlsx';
+
+        return Excel::download(
+            new GuruExport($items),
+            $filename,
+            \Maatwebsite\Excel\Excel::XLSX,
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
     }
 }

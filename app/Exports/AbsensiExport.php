@@ -12,7 +12,7 @@ class AbsensiExport implements FromCollection, ShouldAutoSize, WithHeadings, Wit
 {
     private int $row = 0;
 
-    public function __construct(private $items) {}
+    public function __construct(private Collection $items) {}
 
     public function collection(): Collection
     {

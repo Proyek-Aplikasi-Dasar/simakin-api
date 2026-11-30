@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\KompetensiExport;
 use App\Http\Requests\Master\StoreKompetensiRequest;
 use App\Http\Requests\Master\UpdateKompetensiRequest;
 use App\Http\Resources\KompetensiResource;
 use App\Imports\KompetensiImport;
 use App\Models\Kompetensi;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class KompetensiController extends Controller
 {
@@ -78,5 +80,29 @@ class KompetensiController extends Controller
         );
 
         return response()->json($result->toArray());
+    }
+
+    public function export(Request $request)
+    {
+        $query = Kompetensi::query()->with('jurusan');
+
+        if ($request->filled('jurusan_id')) {
+            $query->where('jurusan_id', $request->integer('jurusan_id'));
+        }
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(fn ($w) => $w->where('nama', 'like', "%{$search}%")->orWhere('kode', 'like', "%{$search}%"));
+        }
+
+        $items = $query->orderBy('jurusan_id')->orderBy('nama')->get();
+
+        $filename = 'kompetensi-'.now()->format('Y-m-d').'.xlsx';
+
+        return Excel::download(
+            new KompetensiExport($items),
+            $filename,
+            \Maatwebsite\Excel\Excel::XLSX,
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
     }
 }
