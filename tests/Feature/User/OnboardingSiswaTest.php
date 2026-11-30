@@ -144,7 +144,8 @@ class OnboardingSiswaTest extends TestCase
             ->assertJsonPath('data.akademik.gelombang', null)
             ->assertJsonPath('data.profil_confirmed_at', null)
             ->assertJsonPath('data.profil_terkonfirmasi', false)
-            ->assertJsonPath('data.profil_lengkap', false);
+            ->assertJsonPath('data.profil_lengkap', false)
+            ->assertJsonPath('data.can_presensi', false);
     }
 
     public function test_me_returns_complete_profile_with_akademik(): void
@@ -280,7 +281,7 @@ class OnboardingSiswaTest extends TestCase
         $before = $data['siswa']->fresh()->profil_confirmed_at;
 
         $this->actingAs($this->admin(), 'sanctum')
-            ->putJson('/api/siswa/'.$data['siswa']->id, ['name' => 'Diubah Admin'])
+            ->putJson('/api/siswa/' . $data['siswa']->id, ['name' => 'Diubah Admin'])
             ->assertStatus(200)
             ->assertJsonPath('data.profil_terkonfirmasi', true);
 
@@ -291,7 +292,7 @@ class OnboardingSiswaTest extends TestCase
     public function test_middleware_blocks_unconfirmed_siswa(): void
     {
         Route::middleware(['auth:sanctum', 'profil.confirmed'])
-            ->get('/api/__test/profil-gate', fn () => response()->json(['ok' => true]));
+            ->get('/api/__test/profil-gate', fn() => response()->json(['ok' => true]));
 
         $data = $this->makeSiswa();
 
@@ -304,7 +305,7 @@ class OnboardingSiswaTest extends TestCase
     public function test_middleware_allows_confirmed_siswa(): void
     {
         Route::middleware(['auth:sanctum', 'profil.confirmed'])
-            ->get('/api/__test/profil-gate', fn () => response()->json(['ok' => true]));
+            ->get('/api/__test/profil-gate', fn() => response()->json(['ok' => true]));
 
         $data = $this->confirmedSiswa();
 
@@ -317,7 +318,7 @@ class OnboardingSiswaTest extends TestCase
     public function test_middleware_allows_non_siswa(): void
     {
         Route::middleware(['auth:sanctum', 'profil.confirmed'])
-            ->get('/api/__test/profil-gate', fn () => response()->json(['ok' => true]));
+            ->get('/api/__test/profil-gate', fn() => response()->json(['ok' => true]));
 
         $this->actingAs($this->admin(), 'sanctum')
             ->getJson('/api/__test/profil-gate')

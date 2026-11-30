@@ -31,6 +31,7 @@ class SiswaResource extends JsonResource
             'alamat_ortu' => $this->alamat_ortu,
             'profil_confirmed_at' => $this->profil_confirmed_at,
             'profil_terkonfirmasi' => $this->profil_confirmed_at !== null,
+            'can_presensi' => $this->resource->canPresensi(),
             'user' => $this->whenLoaded('user', function () {
                 return [
                     'id' => $this->user->id,
