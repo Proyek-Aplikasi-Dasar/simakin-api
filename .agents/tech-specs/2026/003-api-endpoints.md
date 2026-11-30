@@ -206,7 +206,7 @@ Bulk upload akun (users) via Excel. **Multipart:** `file` (xlsx/csv).
 
 ---
 
-## 3. Data Master - Jurusan (6 endpoints) ✅ Done
+## 3. Data Master - Jurusan (8 endpoints) ✅ Done
 
 | Method | Endpoint | Auth | Role | Description |
 |---|---|---|---|---|
@@ -216,6 +216,8 @@ Bulk upload akun (users) via Excel. **Multipart:** `file` (xlsx/csv).
 | PUT | /api/jurusan/{id} | Required | admin | Update jurusan |
 | DELETE | /api/jurusan/{id} | Required | admin | Delete jurusan |
 | GET | /api/jurusan/{id}/kompetensi | Required | any | List kompetensi per jurusan |
+| POST | /api/jurusan/bulk-upload | Required | admin | Import Excel |
+| GET | /api/jurusan/export | Required | admin, guru | Export Excel |
 
 **GET /api/jurusan** - Query: `search` (nama/kode)
 
@@ -223,7 +225,7 @@ Bulk upload akun (users) via Excel. **Multipart:** `file` (xlsx/csv).
 
 ---
 
-## 4. Data Master - Kompetensi (6 endpoints) ✅ Done
+## 4. Data Master - Kompetensi (7 endpoints) ✅ Done
 
 | Method | Endpoint | Auth | Role | Description |
 |---|---|---|---|---|
@@ -233,6 +235,7 @@ Bulk upload akun (users) via Excel. **Multipart:** `file` (xlsx/csv).
 | PUT | /api/kompetensi/{id} | Required | admin | Update kompetensi |
 | DELETE | /api/kompetensi/{id} | Required | admin | Delete kompetensi |
 | POST | /api/kompetensi/bulk-upload | Required | admin | Import Excel |
+| GET | /api/kompetensi/export | Required | admin, guru | Export Excel |
 
 > Bulk upload Excel ditunda ke Sprint 2. Fondasi import (library `maatwebsite/excel` v4 + `app/Imports`) sudah tersedia.
 
@@ -254,7 +257,7 @@ Response 200:
 
 ---
 
-## 5. Data Master - Gelombang (5 endpoints) ✅ Done
+## 5. Data Master - Gelombang (7 endpoints) ✅ Done
 
 | Method | Endpoint | Auth | Role | Description |
 |---|---|---|---|---|
@@ -263,6 +266,8 @@ Response 200:
 | POST | /api/gelombang | Required | admin | Create gelombang |
 | PUT | /api/gelombang/{id} | Required | admin | Update gelombang |
 | DELETE | /api/gelombang/{id} | Required | admin | Delete gelombang |
+| POST | /api/gelombang/bulk-upload | Required | admin | Import Excel |
+| GET | /api/gelombang/export | Required | admin, guru | Export Excel |
 
 **POST /api/gelombang** - Body:
 ```json
@@ -278,7 +283,7 @@ Response 200:
 
 ---
 
-## 6. Data Master - Perusahaan (8 endpoints) ✅ Done
+## 6. Data Master - Perusahaan (9 endpoints) ✅ Done
 
 | Method | Endpoint | Auth | Role | Description |
 |---|---|---|---|---|
@@ -290,6 +295,7 @@ Response 200:
 | POST | /api/perusahaan/bulk-upload | Required | admin | Import Excel |
 | POST | /api/perusahaan/{id}/jurusan | Required | admin | Attach jurusan |
 | DELETE | /api/perusahaan/{id}/jurusan/{jurusanId} | Required | admin | Detach jurusan |
+| GET | /api/perusahaan/export | Required | admin, guru | Export Excel |
 
 > Bulk upload Excel ditunda ke Sprint 2. Fondasi import sudah tersedia di `app/Imports`.
 
@@ -306,7 +312,7 @@ Response 200:
 
 ---
 
-## 7. Data Master - Sikap (5 endpoints) ✅ Done
+## 7. Data Master - Sikap (6 endpoints) ✅ Done
 
 | Method | Endpoint | Auth | Role | Description |
 |---|---|---|---|---|
@@ -315,6 +321,7 @@ Response 200:
 | POST | /api/sikap | Required | admin | Create sikap |
 | PUT | /api/sikap/{id} | Required | admin | Update sikap |
 | DELETE | /api/sikap/{id} | Required | admin | Delete sikap |
+| GET | /api/sikap/export | Required | admin, guru | Export Excel |
 
 ---
 
@@ -352,6 +359,7 @@ Contoh: `GET /api/jurusan?is_active=true` (hanya jurusan aktif), `GET /api/sikap
 | DELETE | /api/guru/{id} | Required | admin | Delete guru |
 | POST | /api/guru/bulk-upload | Required | admin | Import Excel |
 | GET | /api/guru/{id}/siswa-bimbingan | Required | admin, guru | List siswa bimbingan |
+| GET | /api/guru/export | Required | admin, guru | Export Excel |
 
 **POST /api/guru** - Body:
 ```json
@@ -392,6 +400,7 @@ Response: siswa list + status hari ini:
 | PUT | /api/siswa/{id} | Required | admin | Update siswa (termasuk data akademik/pribadi/ortu) |
 | DELETE | /api/siswa/{id} | Required | admin | Delete siswa |
 | POST | /api/siswa/bulk-upload | Required | admin | Import Excel |
+| GET | /api/siswa/export | Required | admin, guru | Export Excel |
 | GET | /api/siswa/me | Required | siswa | Profil sendiri + status onboarding |
 | PUT | /api/siswa/me/profil | Required | siswa | Lengkapi/ubah profil saat onboarding |
 | PUT | /api/siswa/me/konfirmasi | Required | siswa | Konfirmasi profil |
@@ -480,6 +489,7 @@ Response: siswa list + status hari ini:
 | PUT | /api/pengajuan-pkl/{id}/approve | Required | admin, guru | Approve pengajuan |
 | PUT | /api/pengajuan-pkl/{id}/reject | Required | admin, guru | Reject pengajuan |
 | DELETE | /api/pengajuan-pkl/{id} | Required | siswa | Cancel pengajuan (jika pending) |
+| GET | /api/pengajuan-pkl/export | Required | admin, guru | Export Excel |
 
 **GET /api/pengajuan-pkl** - Query: `status` (pending/approved/rejected), `siswa_id`, `perusahaan_id`, `gelombang_id`, `page`
 
@@ -513,6 +523,7 @@ Body: { "ids": [1, 2, 3], "guru_pembimbing_id": 3 }
 | PUT | /api/lokasi-pkl/{id} | Required | admin | Update penempatan |
 | PUT | /api/lokasi-pkl/{id}/status | Required | admin | Update status |
 | DELETE | /api/lokasi-pkl/{id} | Required | admin | Delete penempatan |
+| GET | /api/lokasi-pkl/export | Required | admin, guru | Export Excel |
 
 **GET /api/lokasi-pkl** - Query: `status` (pending/active/completed/cancelled), `siswa_id`, `guru_id`, `perusahaan_id`, `gelombang_id`, `search`, `page`
 
@@ -938,4 +949,4 @@ Response: File download (`.xlsx`), Content-Type: `application/vnd.openxmlformats
 | 16. Notifications | 4 | 📋 |
 | 17. Dashboard | 3 | 1 ✅ + 2 Sprint 7 |
 | 18. Rekap Excel | 3 | 📋 |
-| **Total** | **~115** | **84 done, ~31 planned** (Sprint 1: 37; Sprint 2: +20; Sprint 3: +16; Sprint 4: +11 — Presensi 11) |
+| **Total** | **~115** | **96 done, ~19 planned** (Sprint 1: 37; Sprint 2: +20; Sprint 3: +16; Sprint 4: +11; Follow-up: +12 — last_login/status, guru email, sumber_pilihan, pembimbing_industri/koordinat, status active, presensi access gate, bidang_usaha filter, 404 pengajuan, validasi field, zona WIB, export/import gelombang & jurusan) |
