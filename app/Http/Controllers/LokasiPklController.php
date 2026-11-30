@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\LokasiPklExport;
 use App\Http\Requests\Pkl\StoreLokasiPklRequest;
 use App\Http\Requests\Pkl\UpdateLokasiPklRequest;
 use App\Http\Requests\Pkl\UpdateStatusLokasiPklRequest;
 use App\Http\Resources\LokasiPklResource;
 use App\Models\LokasiPkl;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class LokasiPklController extends Controller
 {
@@ -130,5 +132,37 @@ class LokasiPklController extends Controller
         return response()->json([
             'message' => 'Lokasi PKL berhasil dihapus.',
         ]);
+    }
+
+    public function export(Request $request)
+    {
+        $query = LokasiPkl::query()->with(['siswa.user', 'guru.user', 'perusahaan', 'gelombang']);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+        if ($request->filled('siswa_id')) {
+            $query->where('siswa_id', $request->integer('siswa_id'));
+        }
+        if ($request->filled('guru_id')) {
+            $query->where('guru_id', $request->integer('guru_id'));
+        }
+        if ($request->filled('perusahaan_id')) {
+            $query->where('perusahaan_id', $request->integer('perusahaan_id'));
+        }
+        if ($request->filled('gelombang_id')) {
+            $query->where('gelombang_id', $request->integer('gelombang_id'));
+        }
+
+        $items = $query->orderByDesc('created_at')->get();
+
+        $filename = 'lokasi-pkl-'.now()->format('Y-m-d').'.xlsx';
+
+        return Excel::download(
+            new LokasiPklExport($items),
+            $filename,
+            \Maatwebsite\Excel\Excel::XLSX,
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
     }
 }

@@ -34,12 +34,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Read: semua role login
     Route::apiResource('jurusan', JurusanController::class)->only(['index', 'show'])->whereNumber('jurusan');
     Route::get('jurusan/{jurusan}/kompetensi', [JurusanController::class, 'kompetensi'])->whereNumber('jurusan');
-    Route::apiResource('kompetensi', KompetensiController::class)->only(['index', 'show']);
+    Route::apiResource('kompetensi', KompetensiController::class)->only(['index', 'show'])->whereNumber('kompetensi');
     Route::apiResource('gelombang', GelombangController::class)->only(['index', 'show'])->whereNumber('gelombang');
-    Route::apiResource('perusahaan', PerusahaanController::class)->only(['index', 'show']);
-    Route::apiResource('sikap', SikapController::class)->only(['index', 'show']);
+    Route::apiResource('perusahaan', PerusahaanController::class)->only(['index', 'show'])->whereNumber('perusahaan');
+    Route::apiResource('sikap', SikapController::class)->only(['index', 'show'])->whereNumber('sikap');
     // Detail guru boleh admin & guru; list hanya admin (003-api-endpoints.md §9)
-    Route::middleware('role:admin,guru')->get('guru/{guru}', [GuruController::class, 'show']);
+    Route::middleware('role:admin,guru')->get('guru/{guru}', [GuruController::class, 'show'])->whereNumber('guru');
     // Siswa: list & detail boleh admin & guru (003-api-endpoints.md §10)
     Route::middleware('role:admin,guru')->get('siswa', [SiswaController::class, 'index']);
 
@@ -83,7 +83,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('absensi/{absensi}/koreksi', [AbsensiSiswaController::class, 'koreksi']);
     });
 
-    Route::middleware('role:admin,guru')->get('siswa/{siswa}', [SiswaController::class, 'show']);
+    Route::middleware('role:admin,guru')->get('siswa/{siswa}', [SiswaController::class, 'show'])->whereNumber('siswa');
 
     // Lokasi PKL siswa (admin, guru, siswa miliknya)
     Route::middleware('role:admin,guru,siswa')->get('siswa/{siswa}/lokasi-pkl', [SiswaController::class, 'lokasiPkl']);
@@ -94,13 +94,24 @@ Route::middleware('auth:sanctum')->group(function () {
     // Pengajuan PKL (read)
     Route::middleware('role:admin,guru,siswa')->group(function () {
         Route::get('pengajuan-pkl', [PengajuanPklController::class, 'index']);
-        Route::get('pengajuan-pkl/{pengajuan_pkl}', [PengajuanPklController::class, 'show']);
+        Route::get('pengajuan-pkl/{pengajuan_pkl}', [PengajuanPklController::class, 'show'])->whereNumber('pengajuan_pkl');
     });
 
     // Lokasi PKL (read)
     Route::middleware('role:admin,guru')->group(function () {
         Route::get('lokasi-pkl', [LokasiPklController::class, 'index']);
-        Route::get('lokasi-pkl/{lokasi_pkl}', [LokasiPklController::class, 'show']);
+        Route::get('lokasi-pkl/export', [LokasiPklController::class, 'export']);
+        Route::get('lokasi-pkl/{lokasi_pkl}', [LokasiPklController::class, 'show'])->whereNumber('lokasi_pkl');
+    });
+
+    // Export (admin, guru) - master & PKL
+    Route::middleware('role:admin,guru')->group(function () {
+        Route::get('siswa/export', [SiswaController::class, 'export']);
+        Route::get('guru/export', [GuruController::class, 'export']);
+        Route::get('perusahaan/export', [PerusahaanController::class, 'export']);
+        Route::get('kompetensi/export', [KompetensiController::class, 'export']);
+        Route::get('sikap/export', [SikapController::class, 'export']);
+        Route::get('pengajuan-pkl/export', [PengajuanPklController::class, 'export']);
     });
     // Waktu absen tanpa show (4 endpoint sesuai 003-api-endpoints.md §8)
     Route::apiResource('waktu-absen', WaktuAbsenController::class)->only(['index']);

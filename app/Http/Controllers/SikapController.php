@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SikapExport;
 use App\Http\Requests\Master\StoreSikapRequest;
 use App\Http\Requests\Master\UpdateSikapRequest;
 use App\Http\Resources\SikapResource;
 use App\Models\Sikap;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SikapController extends Controller
 {
@@ -56,5 +58,29 @@ class SikapController extends Controller
         return response()->json([
             'message' => 'Sikap berhasil dihapus.',
         ]);
+    }
+
+    public function export(Request $request)
+    {
+        $query = Sikap::query();
+
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where('nama', 'like', "%{$search}%");
+        }
+        if ($request->filled('is_active')) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
+
+        $items = $query->orderBy('nama')->get();
+
+        $filename = 'sikap-'.now()->format('Y-m-d').'.xlsx';
+
+        return Excel::download(
+            new SikapExport($items),
+            $filename,
+            \Maatwebsite\Excel\Excel::XLSX,
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
     }
 }

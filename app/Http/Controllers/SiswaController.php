@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SiswaExport;
 use App\Http\Requests\User\StoreSiswaRequest;
 use App\Http\Requests\User\UpdateProfilSiswaRequest;
 use App\Http\Requests\User\UpdateSiswaRequest;
@@ -13,6 +14,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SiswaController extends Controller
 {
@@ -44,12 +46,12 @@ class SiswaController extends Controller
                 $search = $request->string('search')->toString();
                 $query->where(function ($w) use ($search) {
                     $w->where('nis', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn($u) => $u->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%"));
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%"));
                 });
             })
-            ->when($request->filled('jurusan_id'), fn($query) => $query->where('jurusan_id', $request->integer('jurusan_id')))
-            ->when($request->filled('gelombang_id'), fn($query) => $query->where('gelombang_id', $request->integer('gelombang_id')))
-            ->when($request->filled('kelas'), fn($query) => $query->where('kelas', $request->string('kelas')->toString()))
+            ->when($request->filled('jurusan_id'), fn ($query) => $query->where('jurusan_id', $request->integer('jurusan_id')))
+            ->when($request->filled('gelombang_id'), fn ($query) => $query->where('gelombang_id', $request->integer('gelombang_id')))
+            ->when($request->filled('kelas'), fn ($query) => $query->where('kelas', $request->string('kelas')->toString()))
             ->orderBy('nis')
             ->paginate(20);
 
@@ -337,5 +339,38 @@ class SiswaController extends Controller
         $lokasi = $siswa->lokasiPkl()->with(['guru.user', 'perusahaan', 'gelombang'])->get();
 
         return LokasiPklResource::collection($lokasi);
+    }
+
+    public function export(Request $request)
+    {
+        $query = Siswa::query()->with(['user', 'jurusan', 'gelombang']);
+
+        if ($request->filled('jurusan_id')) {
+            $query->where('jurusan_id', $request->integer('jurusan_id'));
+        }
+        if ($request->filled('gelombang_id')) {
+            $query->where('gelombang_id', $request->integer('gelombang_id'));
+        }
+        if ($request->filled('search')) {
+            $search = $request->string('search')->toString();
+            $query->where(function ($w) use ($search) {
+                $w->where('nis', 'like', "%{$search}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
+            });
+        }
+        if ($request->filled('kelas')) {
+            $query->where('kelas', $request->string('kelas')->toString());
+        }
+
+        $items = $query->orderBy('nis')->get();
+
+        $filename = 'siswa-'.now()->format('Y-m-d').'.xlsx';
+
+        return Excel::download(
+            new SiswaExport($items),
+            $filename,
+            \Maatwebsite\Excel\Excel::XLSX,
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
     }
 }

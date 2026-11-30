@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\PengajuanPklExport;
 use App\Http\Requests\Pkl\ApprovePengajuanPklRequest;
 use App\Http\Requests\Pkl\BulkApprovePengajuanPklRequest;
 use App\Http\Requests\Pkl\RejectPengajuanPklRequest;
@@ -15,6 +16,7 @@ use App\Models\Siswa;
 use App\Notifications\PengajuanPklReviewedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PengajuanPklController extends Controller
 {
@@ -313,5 +315,34 @@ class PengajuanPklController extends Controller
         return response()->json([
             'message' => 'Pengajuan PKL dibatalkan.',
         ]);
+    }
+
+    public function export(Request $request)
+    {
+        $query = PengajuanPkl::query()->with(['siswa.user', 'siswa.jurusan', 'perusahaan', 'gelombang', 'verifier']);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+        if ($request->filled('siswa_id')) {
+            $query->where('siswa_id', $request->integer('siswa_id'));
+        }
+        if ($request->filled('perusahaan_id')) {
+            $query->where('perusahaan_id', $request->integer('perusahaan_id'));
+        }
+        if ($request->filled('gelombang_id')) {
+            $query->where('gelombang_id', $request->integer('gelombang_id'));
+        }
+
+        $items = $query->orderByDesc('created_at')->get();
+
+        $filename = 'pengajuan-pkl-'.now()->format('Y-m-d').'.xlsx';
+
+        return Excel::download(
+            new PengajuanPklExport($items),
+            $filename,
+            \Maatwebsite\Excel\Excel::XLSX,
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
     }
 }
