@@ -17,6 +17,15 @@ use Illuminate\Database\Eloquent\Model;
 class Gelombang extends Model
 {
     /**
+     * Default attributes for new instances.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_active' => false,
+    ];
+
+    /**
      * Nama tabel (singular, sesuai konvensi proyek).
      *
      * @var string
