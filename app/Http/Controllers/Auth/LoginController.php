@@ -23,6 +23,10 @@ class LoginController extends Controller
             throw ValidationException::withMessages(['username' => ['Kredensial tidak valid.']]);
         }
 
+        if ($user->status === 'nonaktif') {
+            throw ValidationException::withMessages(['username' => ['Akun tidak aktif. Hubungi administrator.']]);
+        }
+
         // Catat waktu login terakhir (disimpan UTC, ditampilkan WIB di resource).
         $user->forceFill(['last_login_at' => now()])->save();
 

@@ -16,6 +16,7 @@ class RegisterController extends Controller
             'username' => $request->username,
             'password' => $request->password,
             'role_id' => $request->role_id,
+            'status' => $request->input('status', 'aktif'),
         ]);
 
         $user->load('role');

@@ -30,6 +30,7 @@ class UpdateUserRequest extends FormRequest
             'username' => ['sometimes', 'required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($userId)],
             'email' => ['sometimes', 'nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'role_id' => ['sometimes', 'required', 'integer', Rule::exists('roles', 'id')],
+            'status' => ['sometimes', 'nullable', 'string', Rule::in(['aktif', 'nonaktif'])],
         ];
     }
 
@@ -46,6 +47,7 @@ class UpdateUserRequest extends FormRequest
             'email.unique' => 'Email sudah digunakan.',
             'role_id.required' => 'Role wajib diisi.',
             'role_id.exists' => 'Role tidak ditemukan.',
+            'status.in' => 'Status harus aktif atau nonaktif.',
         ];
     }
 }
