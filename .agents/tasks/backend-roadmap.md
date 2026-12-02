@@ -803,6 +803,14 @@
 - [x] Update `API-Docs-fondasi.md` (Akun & Peran, Guru, Pengajuan PKL, Lokasi PKL, Presensi, Data Master jurusan/gelombang)
 - [ ] Update `postman-sprint*-execution.md` & `docs/postman/` (collection + environment JSON) jika diperlukan
 
+### Task F-8: Field status akun (UAT 26 Nov - UI/UX)
+- [x] Migration: `add_status_to_users_table` (enum `aktif`/`nonaktif`, default `aktif`)
+- [x] Model `User` (fillable + `$attributes`)
+- [x] Request: `UpdateUserRequest` & `RegisterRequest` (validasi `status`)
+- [x] Resource: `UserResource` (kirim `status`)
+- [x] Controller: `LoginController` tolak akun `nonaktif`; `RegisterController` set `status`
+- [x] Test: default `aktif`, update `nonaktif`, invalid 422, login `nonaktif` ditolak
+
 ---
 
 ## Cara Menggunakan Dokumen Ini

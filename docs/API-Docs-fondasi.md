@@ -539,7 +539,13 @@ Abaikan Authorization. **Body:** `{}`
 | Field | Keterangan |
 |---|---|
 | `last_login_at` | Waktu login terakhir (`Y-m-d H:i:s`, WIB). `null` jika belum pernah login. |
-| `status` | `"Aktif"` (belum soft-delete) / `"Nonaktif"` (soft-deleted). |
+| `status` | `"aktif"` / `"nonaktif"` (dari kolom `users.status`). Default saat create akun = `aktif`. |
+
+**Status akun (Tambahan UAT 26 Nov):**
+- Tabel `users` memiliki kolom `status` enum(`aktif`,`nonaktif`) default `aktif`.
+- Form edit akun dapat mengubah `status` via `PUT /api/users/{id}` (`in:aktif,nonaktif`).
+- Akun `nonaktif` **tidak dapat login** (`422` dengan pesan "Akun tidak aktif. Hubungi administrator.").
+- `Register` menerima `status` opsional (default `aktif`).
 
 Login (mobile & web) mencatat `last_login_at` otomatis.
 
@@ -809,7 +815,7 @@ Fondasi import Excel (`maatwebsite/excel` v4 + `app/Imports/Concerns/ImportsRows
 |---|---|---|
 | GET | `/users` | List (query: `role_id`, `search`, `page`, `per_page`) |
 | GET | `/users/{id}` | Detail + relasi `role`, `guru`, `siswa` |
-| PUT | `/users/{id}` | Update `name`/`username`/`email`/`role_id` |
+| PUT | `/users/{id}` | Update `name`/`username`/`email`/`role_id`/`status` (`aktif`/`nonaktif`) |
 | PUT | `/users/{id}/password` | Reset password (jalur lupa sandi); cabut semua token & sesi user |
 | DELETE | `/users/{id}` | Soft delete; tidak boleh hapus akun sendiri → `422 CANNOT_DELETE_SELF` |
 
