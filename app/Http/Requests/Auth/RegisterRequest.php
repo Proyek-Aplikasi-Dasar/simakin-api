@@ -23,6 +23,7 @@ class RegisterRequest extends FormRequest
                 'required',
                 Rule::exists('roles', 'id')->whereIn('nama', ['admin', 'guru']),
             ],
+            'status' => ['nullable', 'string', Rule::in(['aktif', 'nonaktif'])],
         ];
     }
 
@@ -30,6 +31,7 @@ class RegisterRequest extends FormRequest
     {
         return [
             'role_id.exists' => 'Role harus admin atau guru. Akun siswa dibuat melalui menu data siswa.',
+            'status.in' => 'Status harus aktif atau nonaktif.',
         ];
     }
 }

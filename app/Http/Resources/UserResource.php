@@ -16,7 +16,7 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'email_verified_at' => $this->email_verified_at,
             'last_login_at' => $this->last_login_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i:s'),
-            'status' => $this->deleted_at === null ? 'Aktif' : 'Nonaktif',
+            'status' => $this->status ?? ($this->deleted_at === null ? 'aktif' : 'nonaktif'),
             'role_id' => $this->role_id,
             'role' => $this->whenLoaded('role', fn() => [
                 'id' => $this->role->id,

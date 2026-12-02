@@ -5,7 +5,6 @@ namespace Tests\Feature\User;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -212,5 +211,71 @@ class UserManagementTest extends TestCase
         $this->actingAs($admin, 'sanctum')
             ->getJson("/api/users/{$user->id}")
             ->assertStatus(404);
+    }
+
+    public function test_user_status_defaults_to_aktif(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create([
+            'role_id' => 2,
+            'username' => '198701012010011099',
+            'name' => 'Guru Status',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson("/api/users/{$user->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'aktif');
+    }
+
+    public function test_admin_can_update_user_status_to_nonaktif(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create([
+            'role_id' => 2,
+            'username' => '198701012010011098',
+            'name' => 'Guru Nonaktif',
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/users/{$user->id}", [
+                'status' => 'nonaktif',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'nonaktif');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'status' => 'nonaktif',
+        ]);
+    }
+
+    public function test_update_user_status_invalid_rejected(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create(['role_id' => 2, 'username' => '198701012010011097']);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/users/{$user->id}", [
+                'status' => 'bukan-status',
+            ])
+            ->assertStatus(422);
+    }
+
+    public function test_nonaktif_user_cannot_login(): void
+    {
+        $user = User::factory()->create([
+            'role_id' => 2,
+            'username' => 'guru_nonaktif_login',
+            'password' => 'password123',
+            'status' => 'nonaktif',
+        ]);
+
+        $this->postJson('/api/login', [
+            'username' => 'guru_nonaktif_login',
+            'password' => 'password123',
+        ], ['X-Client' => 'mobile'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.username.0', 'Akun tidak aktif. Hubungi administrator.');
     }
 }
