@@ -149,7 +149,7 @@ Response 200: `{ "message": "Kata sandi berhasil diubah." }`
 
 **Query:** `role_id`, `search`, `page`, `per_page`
 
-Response 200: paginated user list.
+Response 200: paginated user list. Setiap user memiliki field `status` (`aktif`/`nonaktif`) dan `last_login_at` (WIB).
 
 ### 2.2 GET /api/users/{id}
 
@@ -167,7 +167,10 @@ Response 200: user detail.
 | Auth | Required |
 | Role | admin |
 
-Update user (name, username, role_id).
+Update user (name, username, role_id, **status**).
+
+- **status** (`aktif`/`nonaktif`, opsional): akun `nonaktif` tidak dapat login (`422` pesan "Akun tidak aktif. Hubungi administrator.").
+- Default saat create akun = `aktif`.
 
 ### 2.4 PUT /api/users/{id}/password
 
