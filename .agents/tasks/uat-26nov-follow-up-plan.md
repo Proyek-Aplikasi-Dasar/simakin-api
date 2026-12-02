@@ -36,6 +36,12 @@
 | GL-3 (opsional) | Bikin unique index biar nggak bisa ada 2 gelombang aktif walau dua admin save barengan, dan bikin import nolak file yang isinya lebih dari 1 gelombang aktif. | Migration: tambah partial unique index pada `gelombang(is_active)` where `is_active = true` (MySQL 8.0.13+ mendukung functional index; alternatif: unique index pada kolom virtual). `GelombangImport`: validasi agar tidak ada >1 baris dengan `is_active = true` (atau abaikan field `is_active` di import). | Sedang (opsional) |
 | GL-4 (Tambahan) | Untuk siswa yang belum mengajukan PKL dan periode PKL-nya belum aktif, fitur presensi tidak bisa diakses (disabled). | `AbsensiSiswaController::store()` sudah memvalidasi `lokasi_pkl` active + periode praktik (`GELOMBANG_NOT_ACTIVE`). Pastikan respons konsisten (403/422 dengan code yang jelas) dan FE dapat men-disable tombol check-in. Tambahkan endpoint/flag `profil`? Opsi: kirim `can_presensi` (boolean) di `GET /api/siswa/me` berdasarkan: siswa punya `lokasi_pkl` active DAN tanggal hari ini dalam periode praktik gelombang. | Sedang |
 
+### C. Status Akun (UI/UX — Form Edit Akun)
+
+| # | Catatan UAT | Dampak BE | Prioritas |
+|---|---|---|---|
+| AK-1 | Di form edit akun terdapat tambahan field `status` akun yang bernilai `aktif`/`nonaktif`. Saat akun dibuat, secara default bernilai `aktif`. | `users` table: tambah kolom `status` enum(`aktif`,`nonaktif`) default `aktif`. `UpdateUserRequest` → validasi `status` (`in:aktif,nonaktif`, nullable). `RegisterRequest`/`StoreUserRequest` → `status` default `aktif`. `UserResource` → kirim `status` (atau fallback ke `deleted_at` untuk kompatibilitas). (Opsional) `LoginController` menolak akun `nonaktif` (`401`/`403`). | Tinggi |
+
 ---
 
 ## 2. Ruang Lingkup (Termasuk / Tidak Termasuk)
@@ -49,6 +55,7 @@
 - Migration one-off untuk merapikan data gelombang lama (sisain 1 aktif).
 - (Opsional) Partial unique index + validasi import `GelombangImport`.
 - Gate akses presensi: siswa tanpa PKL aktif / di luar periode praktik tidak dapat presensi (field `can_presensi` di `/api/siswa/me` + validasi konsisten).
+- Field `status` akun (`aktif`/`nonaktif`, default `aktif`) pada tabel `users` + validasi di form edit akun + response `UserResource`.
 
 ### Tidak Termasuk / Ditunda
 
@@ -58,7 +65,7 @@
 
 ---
 
-## 3. Strategi Branching & Tahap Pengerjaan (B0–B3 + B1b)
+## 3. Strategi Branching & Tahap Pengerjaan (B0–B5 + B1b)
 
 Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develop` setiap tahap):
 
@@ -115,6 +122,24 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 4. Update `.agents/tasks/postman-sprint*-execution.md` & `docs/postman/` (collection + environment JSON) jika diperlukan.
 5. **Commit:** `[BE] docs: sinkronisasi ekspor Excel & single active gelombang`.
 
+### **Tahap B4 — `feature/akun-status-field` (Estimasi: 0.5 hari)**
+1. **Migration:** `add_status_to_users_table` — kolom `status` enum(`aktif`,`nonaktif`) default `aktif` (setelah `role_id` atau `last_login_at`).
+2. **Model `User`:** tambah `status` ke `$fillable` / `#[Fillable]`; set `$attributes = ['status' => 'aktif']` (default saat create).
+3. **Request:**
+   - `UpdateUserRequest` → `status` (`sometimes`, `nullable`, `in:aktif,nonaktif`).
+   - `RegisterRequest` → `status` (`nullable`, `in:aktif,nonaktif`); default `aktif`.
+   - `StoreUserRequest` (jika ada) → tambah validasi `status` serupa.
+4. **Resource `UserResource`:** kirim `status` (dari kolom; fallback ke computed `status` dari `deleted_at` untuk kompatibilitas lama).
+5. **(Opsional) `LoginController`:** tolak login akun `status = 'nonaktif'` (`401`/`403` dengan pesan jelas).
+6. **Test:** `tests/Feature/User/UserManagementTest.php` — assert `status` default `aktif` saat create, update `status` ke `nonaktif` berhasil, (opsional) login akun nonaktif ditolak.
+7. **Commit:** `[BE] feat: field status akun (aktif/nonaktif) pada form edit akun`.
+
+### **Tahap B5 — `docs/uat-26nov-akun-status` (Estimasi: 0.25 hari)**
+1. Update `.agents/tech-specs/2026/003-api-endpoints.md` (§2 User Management: tambah field `status` di GET/PUT/register).
+2. Update `docs/API-Docs-fondasi.md` (E2 Akun & Peran / F4 Manajemen User: tambah field `status`).
+3. Update `.agents/tasks/backend-roadmap.md` & `docs/postman/` (collection) jika diperlukan (body/response `status`).
+4. **Commit:** `[BE] docs: sinkronisasi field status akun`.
+
 ---
 
 ## 4. Pola Route & Konvensi (Tambahan)
@@ -126,6 +151,7 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 | Kolom "No" | Gunakan counter private `int $row = 0` dan `++$this->row` di `map()`. |
 | Gelombang aktif tunggal | Event `saving` pada model `Gelombang`; unique index opsional (partial) untuk race condition. |
 | Filter export | Ikuti query params modul terkait (`gelombang_id`, `jurusan_id`, `status`, `tanggal_mulai`, `tanggal_selesai`, `search`, `siswa_id`, `guru_id`, `perusahaan_id`). |
+| Status akun | `users.status` enum(`aktif`,`nonaktif`) default `aktif`; divalidasi di form edit akun (`in:aktif,nonaktif`); dikirim via `UserResource`. |
 
 ---
 
@@ -157,6 +183,8 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 - [ ] B1b Gate akses presensi (field `can_presensi` + validasi + test)
 - [ ] B2 Ekspor Excel untuk 8 modul (siswa, guru, perusahaan, kompetensi, sikap, lokasi PKL, pengajuan PKL, jurnal) + template + route + test
 - [ ] B3 Dokumentasi + Postman sinkron
+- [ ] B4 Field `status` akun (`aktif`/`nonaktif`, default `aktif`) + validasi + resource + test
+- [ ] B5 Dokumentasi sinkron field `status` akun
 - [ ] Semua test hijau, pint bersih, `migrate:fresh --seed` sukses, `git status` bersih
 
 ---

@@ -27,3 +27,7 @@ Opsional: bikin unique index biar nggak bisa ada 2 gelombang aktif walau dua adm
 ## **Tambahan**
 Untuk siswa yang belum mengajukan PKL dan periode PKL nya belum aktif, fitur presensi tidak bisa diakses (disabled) oleh siswa (Mobile).
 
+# **Catatan dari UI/UX**
+## **Status Akun**
+Di bagian form edit akun, terdapat tambahan `status` akun, yang bernilai `aktif`/`nonaktif`. Saat akun dibuat, secara default bernilai `aktif`.
+
