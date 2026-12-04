@@ -172,6 +172,30 @@ Update user (name, username, role_id, **status**).
 - **status** (`aktif`/`nonaktif`, opsional): akun `nonaktif` tidak dapat login (`422` pesan "Akun tidak aktif. Hubungi administrator.").
 - Default saat create akun = `aktif`.
 
+**Dampak penonaktifan (`status` → `nonaktif`, UAT 26 Nov — AK-2):** response sukses menyertakan field dampak berikut (hanya saat transisi ke `nonaktif`, tidak ada saat ke `aktif`):
+
+| Field | Tipe | Keterangan |
+|---|---|---|
+| `sesi_dicabut` | bool | `true` — semua token Sanctum & sesi web user tsb dihapus (auto-logout aplikasi mobile). |
+| `siswa_bimbingan_count` | int | (khusus akun **guru**) jumlah siswa dengan `lokasi_pkl` `active` yang dibimbingnya. |
+| `warning` | string | Muncul bila ada dampak: guru masih membimbing N siswa PKL / penempatan PKL siswa dibatalkan. Tidak memblokir penonaktifan. |
+| `lokasi_dibatalkan` | int | (khusus akun **siswa**) jumlah `lokasi_pkl` `active` yang diubah ke `cancelled` (**tanda `dibatalkan`** di UI). |
+| `siswa_masih_pkl` | bool | `true` bila penempatan PKL siswa sedang dibatalkan. |
+
+Contoh response (siswa sedang PKL):
+```json
+{
+  "message": "User berhasil diperbarui.",
+  "sesi_dicabut": true,
+  "lokasi_dibatalkan": 1,
+  "siswa_masih_pkl": true,
+  "warning": "Penempatan PKL siswa dibatalkan karena akun dinonaktifkan.",
+  "data": { "id": 7, "status": "nonaktif", "...": "..." }
+}
+```
+
+Setelah nonaktif: siswa kehilangan akses presensi/pengajuan (`403 AKUN_NONAKTIF`) dan `can_presensi = false` di `GET /api/siswa/me`.
+
 ### 2.4 PUT /api/users/{id}/password
 
 | | |
@@ -445,11 +469,13 @@ Response: siswa list + status hari ini:
     "akademik": { "jurusan": null, "gelombang": null },
     "profil_confirmed_at": null,
     "profil_terkonfirmasi": false,
-    "profil_lengkap": false
+    "profil_lengkap": false,
+    "can_presensi": true
   }
 }
 ```
 > `akademik.gelombang` memuat `tahun_ajaran`; tidak ada kolom tahun ajaran terpisah. `profil_lengkap` = seluruh field wajib konfirmasi sudah terisi.
+> `can_presensi` = `true` bila akun siswa **aktif** DAN punya `lokasi_pkl` `active` DAN hari ini dalam periode praktik gelombang. Siswa berstatus `nonaktif` selalu mendapat `false` (fitur presensi/jurnal disabled — UAT 26 Nov).
 
 **PUT /api/siswa/me/profil** (siswa) - Body partial (semua opsional):
 ```json
@@ -500,7 +526,7 @@ Response: siswa list + status hari ini:
 ```json
 { "perusahaan_id": 5, "gelombang_id": 1 }
 ```
-**Logic:** Validasi gelombang aktif → Validasi jurusan siswa sesuai perusahaan → Validasi belum ada pengajuan pending → Validasi kuota perusahaan.
+**Logic:** Validasi gelombang aktif → Validasi jurusan siswa sesuai perusahaan → Validasi belum ada pengajuan pending → Validasi kuota perusahaan. Siswa berstatus `nonaktif` → **403 `AKUN_NONAKTIF`** (berlaku juga untuk `DELETE`).
 
 **PUT /approve** - Body (opsional): `{ "guru_pembimbing_id": 3 }` (assign guru saat approve)
 
@@ -628,7 +654,9 @@ Response 201:
   "next_action": "/jurnal/create"
 }
 ```
-**Error:** 422 `ABSENSI_DUPLICATE` (sudah presensi hari ini), 422 `GELOMBANG_NOT_ACTIVE`
+**Error:** 422 `ABSENSI_DUPLICATE` (sudah presensi hari ini), 422 `GELOMBANG_NOT_ACTIVE`, **403 `AKUN_NONAKTIF`** (akun siswa `nonaktif` — UAT 26 Nov)
+
+> **Gate akun nonaktif:** route transaksional siswa (`POST /absensi`, `PUT /absensi/{id}`, `POST /absensi/upload-foto`, `DELETE /absensi/{id}`, `POST/DELETE /pengajuan-pkl`) diproteksi middleware `akun.aktif` → `403 { "message": "Akun kamu berstatus nonaktif. Hubungi administrator.", "code": "AKUN_NONAKTIF" }`.
 
 **Konsep Jam Shift:**
 - Master `waktu_absen` (jam kerja normal) tetap ada sebagai referensi
@@ -702,6 +730,7 @@ Kolom Excel: No, Tanggal, NIS, Nama Siswa, Kelas, Jurusan, Perusahaan PKL, Statu
 - Siswa: CRUD hanya untuk jurnal milik sendiri
 - Admin: CRUD semua jurnal
 - Guru: Read-only jurnal siswa bimbingan
+- **Akun siswa `nonaktif`** ditolak pada operasi tulis (create/edit/delete) dengan **403 `AKUN_NONAKTIF`** — konsisten dengan presensi (UAT 26 Nov; modul jurnal saat ini masih 📋, gate dipasang saat implementasi)
 
 **GET /api/jurnal** - Query: `siswa_id`, `tanggal`, `tanggal_mulai`, `tanggal_selesai`, `kompetensi_id`, `page`
 

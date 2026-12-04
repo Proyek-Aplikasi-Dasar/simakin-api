@@ -811,6 +811,15 @@
 - [x] Controller: `LoginController` tolak akun `nonaktif`; `RegisterController` set `status`
 - [x] Test: default `aktif`, update `nonaktif`, invalid 422, login `nonaktif` ditolak
 
+### Task F-9: Dampak akun nonaktif (UAT 26 Nov - UI/UX — AK-2)
+- [x] **B6** Middleware `EnsureAkunAktif` (alias `akun.aktif`) → `403 AKUN_NONAKTIF`
+- [x] **B6** Gate route transaksional siswa: pengajuan PKL (POST/DELETE), absensi (POST/PUT/upload-foto/DELETE)
+- [x] **B6** `UserController::handleAkunNonaktif` — cabut token Sanctum + session (`sesi_dicabut`), warning guru (`siswa_bimbingan_count`), `lokasi_pkl active` → `cancelled` (`lokasi_dibatalkan`, `siswa_masih_pkl`, `warning`)
+- [x] **B6** `Siswa::canPresensi()` → `false` untuk akun nonaktif (flag `can_presensi` di `GET /api/siswa/me`)
+- [x] **B6** Test `tests/Feature/User/AkunNonaktifTest.php` (9 test)
+- [x] **B7** Docs: `003-api-endpoints.md` (§2.3, §10, §11, §13, §14), `API-Docs-fondasi.md` (E2, F4, F5, F8), `AGENTS.md` (error code `AKUN_NONAKTIF`)
+- [ ] **B7** Update `postman-sprint*-execution.md` & `docs/postman/` (collection + environment JSON) jika diperlukan
+
 ---
 
 ## Cara Menggunakan Dokumen Ini

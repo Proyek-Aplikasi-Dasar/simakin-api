@@ -208,6 +208,7 @@ php artisan make:request StoreSiswaRequest
 | `PROFIL_BELUM_KONFIRMASI` | 403 | Profil siswa belum dikonfirmasi (gate endpoint transaksional) |
 | `PROFIL_BELUM_LENGKAP` | 422 | Data profil belum lengkap saat konfirmasi |
 | `PROFIL_SUDAH_DIKONFIRMASI` | 422 | Siswa mencoba mengubah profil setelah konfirmasi (hanya admin) |
+| `AKUN_NONAKTIF` | 403 | Akun `users.status = nonaktif` mengakses endpoint transaksional (presensi, pengajuan PKL) |
 
 ## Git Workflow
 
