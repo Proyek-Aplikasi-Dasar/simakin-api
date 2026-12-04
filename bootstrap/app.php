@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\InvalidFileTypeException;
+use App\Http\Middleware\EnsureAkunAktif;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSiswaProfileConfirmed;
 use Illuminate\Foundation\Application;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureRole::class,
             'profil.confirmed' => EnsureSiswaProfileConfirmed::class,
+            'akun.aktif' => EnsureAkunAktif::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
