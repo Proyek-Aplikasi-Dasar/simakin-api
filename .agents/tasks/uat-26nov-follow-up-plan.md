@@ -4,7 +4,7 @@
 **Tanggal catatan:** 26 November 2026
 **Sumber:** `.agents/catatan_dari_fe_26-nov.md`
 **Prasyarat:** Sprint 0–6 selesai & merged ke `develop`; modul master data, presensi, jurnal, pengajuan PKL, lokasi PKL, user management, bulk upload & export (jurusan, gelombang, absensi) sudah berjalan
-**Goal:** (1) Memastikan **semua fitur data** (12 modul) memiliki mekanisme **ekspor Excel**; (2) Memperbaiki logika `is_active` pada `gelombang` agar **hanya boleh 1 gelombang aktif** (auto-deactivate yang lain saat save, rapikan data lama, opsional unique index + validasi import).
+**Goal:** (1) Memastikan **semua fitur data** (12 modul) memiliki mekanisme **ekspor Excel**; (2) Memperbaiki logika `is_active` pada `gelombang` agar **hanya boleh 1 gelombang aktif** (auto-deactivate yang lain saat save, rapikan data lama, opsional unique index + validasi import); (3) Menambah field **`status` akun** (`aktif`/`nonaktif`) beserta **dampaknya** (Tahap B4–B7): blokir login, warning guru pembimbing, siswa PKL → `dibatalkan`, gate presensi/jurnal, & cabut sesi mobile.
 
 ---
 
@@ -42,6 +42,15 @@
 |---|---|---|---|
 | AK-1 | Di form edit akun terdapat tambahan field `status` akun yang bernilai `aktif`/`nonaktif`. Saat akun dibuat, secara default bernilai `aktif`. | `users` table: tambah kolom `status` enum(`aktif`,`nonaktif`) default `aktif`. `UpdateUserRequest` → validasi `status` (`in:aktif,nonaktif`, nullable). `RegisterRequest`/`StoreUserRequest` → `status` default `aktif`. `UserResource` → kirim `status` (atau fallback ke `deleted_at` untuk kompatibilitas). (Opsional) `LoginController` menolak akun `nonaktif` (`401`/`403`). | Tinggi |
 
+### D. Akun Nonaktif — Dampak (UI/UX — Tambahan 26 Nov)
+
+| # | Catatan UAT | Dampak BE | Prioritas |
+|---|---|---|---|
+| AK-2a | Ketika guru yang masih membimbing siswa PKL dinonaktifkan, beri peringatan bahwa guru tersebut masih membimbing siswa PKL / guru cukup diberi tanda `nonaktif`. | `UserController@update`/`softDelete`: saat `status` diubah ke `nonaktif`, hitung siswa dengan `lokasi_pkl` active di mana `guru_id = user terkait`. Jika > 0 → sertakan warning di response (mis. `warning` + `siswa_bimbingan_count`) **atau** cukup set `nonaktif` (tidak diblokir). | Tinggi |
+| AK-2b | Ketika siswa yang masih PKL dinonaktifkan, beri tanda `dibatalkan`. Siswa tidak bisa mengakses presensi, jurnal, dll. Jika siswa yang sedang berada di dalam aplikasi Mobile (memiliki sesi login) dinonaktifkan, cabut sesi loginnya sehingga otomatis logout. | `UserController@update`: saat siswa dengan `lokasi_pkl` active dinonaktifkan → tandai penempatan `lokasi_pkl.status = 'cancelled'` (tanda `dibatalkan`); gate endpoint presensi/jurnal (flag `can_presensi = false` di `GET /api/siswa/me` / `403 AKUN_NONAKTIF`); cabut semua token Sanctum + session web agar auto-logout di mobile. | Tinggi |
+
+> **Catatan:** poin "tidak bisa login" (AK-1) sudah diimplementasikan di Tahap B4 (`LoginController` menolak `status = nonaktif`).
+
 ---
 
 ## 2. Ruang Lingkup (Termasuk / Tidak Termasuk)
@@ -56,16 +65,17 @@
 - (Opsional) Partial unique index + validasi import `GelombangImport`.
 - Gate akses presensi: siswa tanpa PKL aktif / di luar periode praktik tidak dapat presensi (field `can_presensi` di `/api/siswa/me` + validasi konsisten).
 - Field `status` akun (`aktif`/`nonaktif`, default `aktif`) pada tabel `users` + validasi di form edit akun + response `UserResource`.
+- **Dampak akun nonaktif (AK-2):** warning guru pembimbing siswa PKL aktif saat dinonaktifkan; penempatan siswa PKL → `status = 'cancelled'` (tanda `dibatalkan`); gate presensi/jurnal siswa nonaktif; pencabutan sesi login mobile (auto-logout).
 
 ### Tidak Termasuk / Ditunda
 
 - Rekap Excel lintas modul (Sprint 7 — `GET /api/rekap/excel/*`).
 - Dashboard guru & siswa → Sprint 7.
-- Perubahan skema selain `gelombang`.
+- Perubahan skema selain `gelombang` (kolom `users.status` sudah ditambahkan di B4).
 
 ---
 
-## 3. Strategi Branching & Tahap Pengerjaan (B0–B5 + B1b)
+## 3. Strategi Branching & Tahap Pengerjaan (B0–B7 + B1b)
 
 Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develop` setiap tahap):
 
@@ -140,6 +150,39 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 3. Update `.agents/tasks/backend-roadmap.md` & `docs/postman/` (collection) jika diperlukan (body/response `status`).
 4. **Commit:** `[BE] docs: sinkronisasi field status akun`.
 
+### **Tahap B6 — `feature/akun-nonaktif-berdampak` (Estimasi: 0.5 hari)**
+
+Implementasi catatan **"Yang dialami oleh akun yang berstatus nonaktif"** (AK-2a, AK-2b).
+
+1. **BE-2a — Warning guru pembimbing (`UserController@update` / `softDelete`):**
+   - Saat menonaktifkan akun **guru** (`status = nonaktif`), hitung siswa dengan `lokasi_pkl` active di mana `guru_id` = guru tsb.
+   - Jika > 0 → jangan blokir; sertakan warning di response, mis.:
+     ```json
+     { "message": "User berhasil diperbarui.", "warning": "Guru ini masih membimbing N siswa PKL.", "siswa_bimbingan_count": 3, "data": {...} }
+     ```
+   - Alternatif minimal (sesuai catatan "guru cukup diberi tanda `nonaktif`"): cukup set `nonaktif` + info jumlah bimbingan tanpa memblokir.
+2. **BE-2b — Dampak penonaktifan siswa (`UserController@update`):**
+   - Saat siswa dengan `lokasi_pkl` **active** dinonaktifkan:
+     a. Tandai penempatan **dibatalkan** → update `lokasi_pkl.status = 'cancelled'` (enum: `pending`, `active`, `completed`, `cancelled`).
+     b. Sertakan warning di response (`siswa_masih_pkl` + tindakan yang diambil).
+   - **Gate akses:** siswa `status = nonaktif` tidak bisa akses presensi/jurnal (dst.):
+     - `GET /api/siswa/me` → `can_presensi = false` (konsisten dengan B1b).
+     - `AbsensiSiswaController@store` & jurnal → `403` dengan code `AKUN_NONAKTIF`.
+   - **Cabut sesi login (auto-logout mobile):** saat `status` berubah ke `nonaktif`, `$user->tokens()->delete()` (Sanctum) + hapus session web (`Auth::logout`/session flush bila relevan). Berlaku juga untuk siswa & guru.
+3. **Test:** `tests/Feature/User/UserManagementTest.php` (atau file baru `AkunNonaktifTest.php`):
+   - Nonaktifkan guru pembimbing → response 200 + `warning`/`siswa_bimbingan_count` benar.
+   - Nonaktifkan siswa PKL aktif → `lokasi_pkl.status` menjadi `cancelled` (tampil `dibatalkan` di FE).
+   - Siswa nonaktif: presensi & jurnal ditolak (`403 AKUN_NONAKTIF`); `can_presensi = false`.
+   - Token siswa terhapus setelah penonaktifan (request Bearer lama → `401`).
+4. **Commit:** `[BE] feat: dampak akun nonaktif (warning bimbingan, siswa dibatalkan, cabut sesi)`.
+
+### **Tahap B7 — `docs/uat-26nov-akun-nonaktif` (Estimasi: 0.25 hari)**
+1. Update `.agents/tech-specs/2026/003-api-endpoints.md` (§2 User Management: `PUT /api/users/{id}` → field response `warning`/`siswa_bimbingan_count`, perilaku `status = nonaktif` terhadap siswa/guru; §Presensi & Jurnal: code error `AKUN_NONAKTIF`).
+2. Update `docs/API-Docs-fondasi.md` (E2 Akun & Peran: perilaku akun nonaktif — login ditolak, sesi dicabut; F4 Manajemen User: warning saat menonaktifkan; Presensi/Jurnal: gate `403`).
+3. Update `AGENTS.md` (tabel Error Codes Kustom: tambah `AKUN_NONAKTIF`) & `.agents/tasks/backend-roadmap.md` (task follow-up akun nonaktif).
+4. Update `docs/postman/` (collection) jika diperlukan (response warning).
+5. **Commit:** `[BE] docs: sinkronisasi dampak akun nonaktif`.
+
 ---
 
 ## 4. Pola Route & Konvensi (Tambahan)
@@ -152,6 +195,7 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 | Gelombang aktif tunggal | Event `saving` pada model `Gelombang`; unique index opsional (partial) untuk race condition. |
 | Filter export | Ikuti query params modul terkait (`gelombang_id`, `jurusan_id`, `status`, `tanggal_mulai`, `tanggal_selesai`, `search`, `siswa_id`, `guru_id`, `perusahaan_id`). |
 | Status akun | `users.status` enum(`aktif`,`nonaktif`) default `aktif`; divalidasi di form edit akun (`in:aktif,nonaktif`); dikirim via `UserResource`. |
+| Dampak akun nonaktif | Saat `status → nonaktif`: (guru) warning jumlah siswa bimbingan aktif tanpa blokir; (siswa PKL) `lokasi_pkl.status = 'cancelled'` + `can_presensi = false` + `403 AKUN_NONAKTIF`; (semua) cabut token Sanctum → auto-logout mobile. |
 
 ---
 
@@ -162,6 +206,7 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 | `INVALID_FILE_TYPE` | 422 | File bukan `.xlsx`/`.xls`/`.csv` (setelah perbaikan) |
 | `PERUSAHAAN_KUOTA_PENUH` | 422 | Kuota perusahaan sudah penuh |
 | `SISWA_ALREADY_PLACED` | 422 | Siswa sudah punya `lokasi_pkl` active |
+| `AKUN_NONAKTIF` | 403 | Siswa berstatus `nonaktif` mencoba akses presensi/jurnal (B6) |
 
 ---
 
@@ -173,6 +218,7 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 4. Uji `GET /api/{resource}/export` untuk semua modul yang baru (siswa, guru, perusahaan, kompetensi, sikap, lokasi-pkl, pengajuan-pkl, jurnal) → status `200` + `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`.
 5. Uji aktivasi gelombang baru → gelombang lama otomatis `is_active = false`.
 6. Uji 2 admin save barengan (jika unique index diterapkan) → salah satu gagal dengan constraint violation yang ditangani ramah.
+7. **B6:** nonaktifkan guru pembimbing → response 200 + `warning`/`siswa_bimbingan_count`; nonaktifkan siswa PKL aktif → `lokasi_pkl.status = cancelled`, request Bearer lama → `401`, presensi/jurnal → `403 AKUN_NONAKTIF`, `can_presensi = false`.
 
 ---
 
@@ -185,8 +231,10 @@ Mengikuti pola Sprint sebelumnya (branch dari `develop`, merge via PR ke `develo
 - [ ] B3 Dokumentasi + Postman sinkron
 - [ ] B4 Field `status` akun (`aktif`/`nonaktif`, default `aktif`) + validasi + resource + test
 - [ ] B5 Dokumentasi sinkron field `status` akun
+- [ ] B6 Dampak akun nonaktif (warning guru pembimbing, siswa PKL → `cancelled` + gate presensi/jurnal `403 AKUN_NONAKTIF`, cabut sesi/token mobile) + test
+- [ ] B7 Dokumentasi sinkron dampak akun nonaktif (`003-api-endpoints`, `API-Docs-fondasi`, `AGENTS.md`, roadmap, Postman)
 - [ ] Semua test hijau, pint bersih, `migrate:fresh --seed` sukses, `git status` bersih
 
 ---
 
-Apakah rencana tindak lanjut ini sudah sesuai? Jika sudah setuju, silakan beralih dari **Plan mode** ke **Build mode** agar kita bisa mulai dari **Tahap B0 (`docs/uat-26nov-follow-up`)**.
+**Status eksekusi:** B0–B5 selesai & merged ke `develop`. Tahap berikutnya: **B6 (`feature/akun-nonaktif-berdampak`)** lalu **B7 (`docs/uat-26nov-akun-nonaktif`)**.

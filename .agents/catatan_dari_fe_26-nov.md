@@ -31,3 +31,8 @@ Untuk siswa yang belum mengajukan PKL dan periode PKL nya belum aktif, fitur pre
 ## **Status Akun**
 Di bagian form edit akun, terdapat tambahan `status` akun, yang bernilai `aktif`/`nonaktif`. Saat akun dibuat, secara default bernilai `aktif`.
 
+## **Yang dialami oleh akun yang berstatus nonaktif**
+1. Tidak bisa login
+2. Ketika guru yang masih membimbing siswa PKL dinonaktifkan, beri peringatan bahwa guru tersebut masih membimbing siswa PKL / guru cukup diberi tanda `nonaktif`
+3. Ketika siswa yang masih PKL dinonaktifkan, beri tanda `dibatalkan`. Siswa tidak bisa mengakses presensi, jurnal, dll. Jika siswa yang sedang berada di dalam aplikasi Mobile (memiliki sesi login) dinonaktifkan, cabut sesi loginnya sehingga otomatis logout dari aplikasi.
+

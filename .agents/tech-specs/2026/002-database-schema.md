@@ -1,6 +1,6 @@
 # Skema Database SIMAKIN
 
-**Source of truth:** `docs/database-erd.xml` (drawio) + revisi dari tech spec ini.
+**Source of truth:** `docs/database-erd-2.xml` (drawio — kondisi terkini, 20 tabel) + revisi dari tech spec ini. Arsip desain awal: `docs/database-erd.xml` (usang, dipertahankan sebagai referensi historis).
 
 > **Catatan Revisi dari ERD asli:**
 > 1. Tabel `user` → kolom `username`/`nama` diganti `email`/`name` (sudah diimplementasikan di Laravel). **Revisi 2026-10:** `username` dikembalikan sebagai identitas login (unique), `email` menjadi nullable dan tidak dipakai untuk login
