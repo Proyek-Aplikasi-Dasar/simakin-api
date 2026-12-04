@@ -547,6 +547,12 @@ Abaikan Authorization. **Body:** `{}`
 - Akun `nonaktif` **tidak dapat login** (`422` dengan pesan "Akun tidak aktif. Hubungi administrator.").
 - `Register` menerima `status` opsional (default `aktif`).
 
+**Dampak akun nonaktif (Tambahan UAT 26 Nov — AK-2):**
+- **Sesi dicabut otomatis** saat akun dinonaktifkan: semua token Sanctum + sesi web dihapus → aplikasi mobile **auto-logout** (response `PUT /api/users/{id}` menyertakan `sesi_dicabut: true`).
+- **Guru** yang masih membimbing siswa PKL: penonaktifan **tidak diblokir**, response menyertakan `siswa_bimbingan_count` + `warning` ("Guru ini masih membimbing N siswa PKL yang berstatus aktif.").
+- **Siswa** yang masih PKL: penempatan `lokasi_pkl` `active` otomatis diubah ke `cancelled` (**tanda `dibatalkan`**), response menyertakan `lokasi_dibatalkan`, `siswa_masih_pkl`, `warning`.
+- **Akses siswa nonaktif** ke endpoint transaksional (presensi & pengajuan PKL) ditolak: `403` dengan `code: "AKUN_NONAKTIF"`; `GET /api/siswa/me` mengembalikan `can_presensi: false` (fitur presensi/jurnal dianggap disabled).
+
 Login (mobile & web) mencatat `last_login_at` otomatis.
 
 ---
@@ -819,6 +825,27 @@ Fondasi import Excel (`maatwebsite/excel` v4 + `app/Imports/Concerns/ImportsRows
 | PUT | `/users/{id}/password` | Reset password (jalur lupa sandi); cabut semua token & sesi user |
 | DELETE | `/users/{id}` | Soft delete; tidak boleh hapus akun sendiri → `422 CANNOT_DELETE_SELF` |
 
+**Response `PUT /users/{id}` saat `status` → `nonaktif` (UAT 26 Nov):**
+
+```json
+{
+  "message": "User berhasil diperbarui.",
+  "sesi_dicabut": true,
+  "siswa_bimbingan_count": 3,
+  "warning": "Guru ini masih membimbing 3 siswa PKL yang berstatus aktif.",
+  "data": { "...": "..." }
+}
+```
+
+| Field | Ada saat | Keterangan |
+|---|---|---|
+| `sesi_dicabut` | transisi → `nonaktif` | Token Sanctum & sesi web dihapus (auto-logout mobile). |
+| `siswa_bimbingan_count` | akun **guru** → `nonaktif` | Jumlah siswa `lokasi_pkl` `active` yang dibimbing. |
+| `lokasi_dibatalkan`, `siswa_masih_pkl` | akun **siswa** → `nonaktif` | Jumlah penempatan `active` yang diubah ke `cancelled` (UI: "Dibatalkan"). |
+| `warning` | ada dampak (bimbingan/penempatan) | Tidak memblokir — hanya peringatan untuk FE. |
+
+Saat `status` → `aktif` (atau tanpa perubahan status) field-field di atas **tidak dikirim**.
+
 ---
 
 ## F5. Pengajuan PKL (Sprint 3)
@@ -835,7 +862,7 @@ Fondasi import Excel (`maatwebsite/excel` v4 + `app/Imports/Concerns/ImportsRows
 | PUT | `/pengajuan-pkl/bulk-approve` | admin, guru | Bulk approve `{ "ids": [...], "guru_pembimbing_id" }`. |
 | DELETE | `/pengajuan-pkl/{id}` | siswa | Cancel (hanya jika status `pending` & miliknya). |
 
-**Validasi pengajuan:** gelombang aktif (`GELOMBANG_NOT_ACTIVE`), siswa belum placed (`SISWA_ALREADY_PLACED`), belum ada pengajuan pending (`PENGAJUAN_DUPLICATE`), jurusan sesuai, kuota perusahaan (`PERUSAHAAN_KUOTA_PENUH`).
+**Validasi pengajuan:** gelombang aktif (`GELOMBANG_NOT_ACTIVE`), siswa belum placed (`SISWA_ALREADY_PLACED`), belum ada pengajuan pending (`PENGAJUAN_DUPLICATE`), jurusan sesuai, kuota perusahaan (`PERUSAHAAN_KUOTA_PENUH`). Akun siswa `nonaktif` → **`403 AKUN_NONAKTIF`** (berlaku untuk `POST` & `DELETE` — UAT 26 Nov).
 
 **Field tambahan (Follow-up 20 Nov):** `sumber_pilihan` (`daftar_perusahaan_mitra` / `daftar_perusahaan_siswa`, nullable) dan `created_at` (tanggal pengajuan, format `Y-m-d H:i:s`, WIB) dikirim di response.
 
@@ -892,7 +919,9 @@ Fondasi import Excel (`maatwebsite/excel` v4 + `app/Imports/Concerns/ImportsRows
 | DELETE | `/absensi/{id}` | admin, siswa | Batalkan presensi |
 | POST | `/absensi/{id}/koreksi` | admin, guru | Koreksi manual (`status`, `keterangan`, `jam_masuk` opsional) + notifikasi `absensi-corrected` |
 
-**Validasi:** `hadir` wajib foto (kecuali partial save `failed`); `izin/sakit/libur` wajib `keterangan`. `GELOMBANG_NOT_ACTIVE` jika di luar periode praktik; `ABSENSI_DUPLICATE` jika sudah presensi hari ini; `ABSENSI_EDIT_BLOCKED` jika edit presensi yang sudah success.
+**Validasi:** `hadir` wajib foto (kecuali partial save `failed`); `izin/sakit/libur` wajib `keterangan`. `GELOMBANG_NOT_ACTIVE` jika di luar periode praktik; `ABSENSI_DUPLICATE` jika sudah presensi hari ini; `ABSENSI_EDIT_BLOCKED` jika edit presensi yang sudah success. Akun siswa `nonaktif` → **`403 AKUN_NONAKTIF`** pada `POST /absensi`, `PUT /absensi/{id}`, `POST /absensi/upload-foto`, `DELETE /absensi/{id}` (middleware `akun.aktif` — UAT 26 Nov).
+
+**Flag akses:** `GET /api/siswa/me` mengirim `can_presensi` (boolean) — `false` jika akun `nonaktif`, belum punya `lokasi_pkl` `active`, atau di luar periode praktik. FE men-disable fitur presensi/jurnal saat `false`.
 
 **Integrasi:**
 - `GET /api/guru/{id}/siswa-bimbingan` mengisi `presensi_hari_ini` (`status`, `jam_masuk`) berdasarkan query `?tanggal=` (default hari ini).
