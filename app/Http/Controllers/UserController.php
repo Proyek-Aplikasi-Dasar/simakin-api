@@ -6,6 +6,7 @@ use App\Http\Requests\User\ResetPasswordRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Imports\UserImport;
+use App\Models\LokasiPkl;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,12 +47,69 @@ class UserController extends Controller
         // Jaga konsistensi identitas: jika user terkait guru, username/NIP sebaiknya tetap.
         // Jika user terkait siswa, username/NIS dipertahankan lewat relasi; izinkan update
         // sesuai kontrak (name, username, role_id) dengan validasi unik.
+        $previousStatus = $user->status;
         $user->update($data);
 
-        return response()->json([
+        $payload = [
             'message' => 'User berhasil diperbarui.',
-            'data' => new UserResource($user->fresh()->load(['role', 'guru', 'siswa'])),
-        ]);
+        ];
+
+        // AK-2: dampak penonaktifan akun (hanya pada transisi -> nonaktif).
+        if (($data['status'] ?? null) === 'nonaktif' && $previousStatus !== 'nonaktif') {
+            $payload = array_merge($payload, $this->handleAkunNonaktif($user));
+        }
+
+        $payload['data'] = new UserResource($user->fresh()->load(['role', 'guru', 'siswa']));
+
+        return response()->json($payload);
+    }
+
+    /**
+     * Dampak penonaktifan akun (UAT 26 Nov — AK-2a/AK-2b):
+     * - Cabut semua token Sanctum + sesi web (auto-logout aplikasi mobile).
+     * - Guru: peringatan bila masih membimbing siswa PKL aktif (tanpa blokir).
+     * - Siswa: penempatan PKL aktif ditandai dibatalkan ('cancelled').
+     *
+     * @return array<string, mixed>
+     */
+    private function handleAkunNonaktif(User $user): array
+    {
+        $user->tokens()->delete();
+
+        if (request()->hasSession()) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
+        $dampak = ['sesi_dicabut' => true];
+
+        $guru = $user->guru;
+        if ($guru) {
+            $bimbinganAktif = LokasiPkl::where('guru_id', $guru->id)
+                ->where('status', 'active')
+                ->count();
+
+            $dampak['siswa_bimbingan_count'] = $bimbinganAktif;
+
+            if ($bimbinganAktif > 0) {
+                $dampak['warning'] = "Guru ini masih membimbing {$bimbinganAktif} siswa PKL yang berstatus aktif.";
+            }
+        }
+
+        $siswa = $user->siswa;
+        if ($siswa) {
+            $dibatalkan = LokasiPkl::where('siswa_id', $siswa->id)
+                ->where('status', 'active')
+                ->update(['status' => 'cancelled']);
+
+            $dampak['lokasi_dibatalkan'] = $dibatalkan;
+            $dampak['siswa_masih_pkl'] = $dibatalkan > 0;
+
+            if ($dibatalkan > 0) {
+                $dampak['warning'] = 'Penempatan PKL siswa dibatalkan karena akun dinonaktifkan.';
+            }
+        }
+
+        return $dampak;
     }
 
     public function resetPassword(ResetPasswordRequest $request, User $user)

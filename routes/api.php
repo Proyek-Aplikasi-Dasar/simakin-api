@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [LoginController::class, 'login']);
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/user', fn (Request $r) => $r->user()->load('role'));
+    Route::get('/user', fn(Request $r) => $r->user()->load('role'));
     Route::post('/logout', [LoginController::class, 'logout']);
 
     Route::post('/register', [RegisterController::class, 'register'])
@@ -50,8 +50,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('siswa/me/konfirmasi', [SiswaController::class, 'konfirmasi']);
     });
 
-    // Pengajuan PKL (siswa transaksional, gate profil)
-    Route::middleware(['role:siswa', 'profil.confirmed'])->group(function () {
+    // Pengajuan PKL (siswa transaksional, gate profil + akun aktif)
+    Route::middleware(['role:siswa', 'profil.confirmed', 'akun.aktif'])->group(function () {
         Route::post('pengajuan-pkl', [PengajuanPklController::class, 'store']);
         Route::delete('pengajuan-pkl/{pengajuan_pkl}', [PengajuanPklController::class, 'destroy']);
     });
@@ -64,15 +64,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('absensi/{absensi}', [AbsensiSiswaController::class, 'show'])->whereNumber('absensi');
     });
 
-    // Absensi - siswa transaksional (gate profil)
-    Route::middleware(['role:siswa', 'profil.confirmed'])->group(function () {
+    // Absensi - siswa transaksional (gate profil + akun aktif)
+    Route::middleware(['role:siswa', 'profil.confirmed', 'akun.aktif'])->group(function () {
         Route::post('absensi', [AbsensiSiswaController::class, 'store']);
         Route::put('absensi/{absensi}', [AbsensiSiswaController::class, 'update']);
         Route::post('absensi/upload-foto', [AbsensiSiswaController::class, 'uploadFoto']);
     });
 
-    // Absensi - delete (admin, siswa)
-    Route::middleware('role:admin,siswa')->group(function () {
+    // Absensi - delete (admin, siswa; siswa wajib akun aktif)
+    Route::middleware(['role:admin,siswa', 'akun.aktif'])->group(function () {
         Route::delete('absensi/{absensi}', [AbsensiSiswaController::class, 'destroy']);
     });
 

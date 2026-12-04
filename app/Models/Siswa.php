@@ -134,12 +134,18 @@ class Siswa extends Model
     /**
      * Cek apakah siswa dapat melakukan presensi hari ini.
      *
-     * Syarat: punya lokasi PKL active DAN tanggal hari ini berada dalam
-     * periode praktik gelombang (praktik_mulai <= today <= praktik_selesai).
+     * Syarat: akun user berstatus `aktif`, punya lokasi PKL active DAN
+     * tanggal hari ini berada dalam periode praktik gelombang
+     * (praktik_mulai <= today <= praktik_selesai).
      */
     public function canPresensi(): bool
     {
-        $this->loadMissing(['lokasiPkl', 'gelombang']);
+        $this->loadMissing(['user', 'lokasiPkl', 'gelombang']);
+
+        // AK-2b: akun nonaktif kehilangan akses presensi/jurnal.
+        if ($this->user?->status === 'nonaktif') {
+            return false;
+        }
 
         $lokasiAktif = $this->lokasiPkl->where('status', 'active')->first();
         if (! $lokasiAktif) {
@@ -180,7 +186,7 @@ class Siswa extends Model
             'alamat_ortu' => $this->alamat_ortu,
         ];
 
-        return array_keys(array_filter($fields, fn($nilai): bool => $nilai === null || $nilai === ''));
+        return array_keys(array_filter($fields, fn ($nilai): bool => $nilai === null || $nilai === ''));
     }
 
     /**
